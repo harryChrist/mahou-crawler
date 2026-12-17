@@ -1,5 +1,6 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
+const { processarNotasIllusia } = require('./illusia-footnotes');
 const BaseProvider = require('@/template/BaseProvider');  // Assumindo que BaseProvider é uma classe base similar a Crawler no Python
 
 class IllusiaProvider extends BaseProvider {
@@ -208,15 +209,19 @@ class IllusiaProvider extends BaseProvider {
         $('div.padSection#padSection').remove();  // Remover <div class="padSection" id="padSection">
         $('p').removeAttr('style').removeAttr('data-mce-style').removeAttr('data-p-id');
 
+        // Notas de rodapé: boas viram "[N]" + parágrafo no fim; recado da plataforma é removido
+        const notas = processarNotasIllusia($);
+        if (notas.total) console.log(`[illusia] notas: ${notas.total} (mantidas ${notas.mantidas}, removidas ${notas.removidas}, revisar ${notas.revisar.length})`);
+
         let chapterContent = $('#chapter-content').html();
 
         console.log(chapterContent)
 
         if (processImage) {
             let processContent = await this.processImagesInContent(chapterContent);
-            return { content: processContent.replace(/"/g, "'").replace(/\n/g, '') };
+            return { content: processContent.replace(/"/g, "'").replace(/\n/g, ''), notas };
         }
-        return { content: chapterContent.replace(/"/g, "'").replace(/\n/g, '') };
+        return { content: chapterContent.replace(/"/g, "'").replace(/\n/g, ''), notas };
     }
 
     // title, url, image, chapter
