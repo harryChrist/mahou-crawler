@@ -40,6 +40,91 @@ class IllusiaProvider extends BaseProvider {
         return results;
     }
 
+    // Ficha da obra. Layout atual da Illusia (dez/2026): blocos "illusia-single-story__*";
+    // o layout antigo do Fictioneer (story__identity-*, story__summary) fica de reserva.
+    // - author: só o autor original (crédito "por ..."); tradução, capa e outros vão em credits;
+    // - genres: só a taxonomia de gênero; nacionalidade e tags vêm em campos próprios;
+    // - status: texto do site (Ativa, Concluída, Hiato, Cancelada...); statusCode: o valor em
+    //   inglês do tema (Ongoing, Completed, Hiatus, Canceled, Oneshot);
+    // - type: a página não diz se é light ou web novel; a Illusia só publica novel em texto.
+    readStoryMeta($) {
+        const limpa = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+        const unicos = (lista) => [...new Set(lista.map(limpa).filter(Boolean))];
+        const textos = (sel, ctx) => (ctx ? ctx.find(sel) : $(sel)).map((_, el) => $(el).text()).get();
+
+        const title = limpa($('h1.illusia-single-story__title').first().text())
+            || limpa($('.story__identity-title').first().text())
+            || limpa($('meta[property="og:title"]').attr('content'));
+
+        const capa = $('.illusia-single-story__cover-figure a[href]').first().attr('href')
+            || $('.illusia-single-story__cover-img').first().attr('src')
+            || $('.story__header .story__thumbnail a').first().attr('href')
+            || $('meta[property="og:image"]').attr('content')
+            || '';
+        const coverUrl = capa ? this.getFullUrl(capa.trim()) : '';
+
+        // Créditos: "por <autor>" e, ao lado, "Tradução: X · Capa: Y · Revisão: Z"
+        const creditos = $('.illusia-single-story__credits').first();
+        let author = unicos(textos('a', creditos.find('.illusia-single-story__credits-primary')));
+        if (!author.length) {
+            const semLink = limpa(creditos.find('.illusia-single-story__credits-primary').text()).replace(/^por\s+/i, '');
+            if (semLink) author = [semLink];
+        }
+        if (!author.length) author = unicos(textos('.story__identity-meta .author'));
+
+        const credits = {};
+        let papel = 'Outros';
+        creditos.find('.illusia-single-story__credits-secondary').contents().each((_, no) => {
+            if (no.type === 'text') {
+                const m = /([^:·]+):\s*$/.exec(no.data || '');
+                if (m) papel = limpa(m[1]);
+            } else if (no.type === 'tag') {
+                const nome = limpa($(no).text());
+                if (!nome) return;
+                credits[papel] = credits[papel] || [];
+                if (!credits[papel].includes(nome)) credits[papel].push(nome);
+            }
+        });
+        const translators = unicos(Object.entries(credits).filter(([k]) => /tradu/i.test(k)).flatMap(([, v]) => v));
+
+        // Taxonomias: cada pílula traz a classe _taxonomy-<tipo>
+        const artigo = $('article.story__article').first();
+        const escopo = artigo.length ? artigo : $.root();
+        const pilulas = (tipo) => unicos(escopo.find(`a.tag-pill._taxonomy-${tipo}`).map((_, el) => $(el).text()).get());
+        const genres = pilulas('genre');
+        const tags = pilulas('post_tag');
+        const nationality = pilulas('fandom')[0] || '';
+        const warnings = unicos(escopo.find('a.tag-pill').filter((_, el) => /_taxonomy-[a-z_]*warning/.test($(el).attr('class') || '')).map((_, el) => $(el).text()).get());
+
+        // Status: texto do site + código do tema (data-status ou classe _ongoing/_completed...)
+        const statusEl = $('.story__meta .story__status').first();
+        const badge = $('.illusia-single-story__badge').filter((_, el) => /\b_(ongoing|completed|oneshot|hiatus|canceled|cancelled)\b/.test($(el).attr('class') || '')).first();
+        const status = limpa(statusEl.text()) || limpa(badge.text());
+        const CODIGOS = { ongoing: 'Ongoing', completed: 'Completed', oneshot: 'Oneshot', hiatus: 'Hiatus', canceled: 'Canceled', cancelled: 'Canceled' };
+        const classe = /\b_(ongoing|completed|oneshot|hiatus|canceled|cancelled)\b/.exec(`${statusEl.attr('class') || ''} ${badge.attr('class') || ''}`);
+        const statusCode = limpa($('.story__meta-checkmark[data-status]').first().attr('data-status')) || (classe ? CODIGOS[classe[1]] : '');
+
+        // Classificação etária: texto do site (Livre, Explícito...) e data-age-rating do artigo
+        const ageRating = limpa($('.story__meta .story__rating').first().text());
+        const idade = limpa(artigo.attr('data-age-rating')).toLowerCase();
+        const adult = idade === 'adult' || /expl[ií]cito|adulto|\+\s*18/i.test(ageRating);
+
+        // Sinopse: um parágrafo por <p>, separados por linha em branco; <br> vira quebra de linha
+        let caixa = $('.illusia-single-story__description').first();
+        if (!caixa.length) caixa = $('.story__summary').first();
+        const blocos = [];
+        const paras = caixa.find('p');
+        (paras.length ? paras : caixa).each((_, el) => {
+            const p = $(el).clone();
+            p.find('br').replaceWith('\n');
+            const t = p.text().split('\n').map(limpa).filter(Boolean).join('\n');
+            if (t) blocos.push(t);
+        });
+        const synopsis = blocos.join('\n\n');
+
+        return { title, coverUrl, author, translators, credits, genres, tags, warnings, nationality, status, statusCode, type: 'Novel', ageRating, adult, synopsis };
+    }
+
     async readNovelInfo(novelUrl) {
         try {
             this.novelUrl = novelUrl;
@@ -47,31 +132,7 @@ class IllusiaProvider extends BaseProvider {
             const { data } = await axios.get(this.novelUrl);
             const $ = cheerio.load(data);
 
-            const possibleTitle = $('.story__identity-title');
-            const novelTitle = possibleTitle.text().trim();
-
-            const possibleImage = $('.story__header .story__thumbnail a');
-            const novelCover = possibleImage.attr('href') ? this.getFullUrl(possibleImage.attr('href')) : '';
-
-            const novelAuthors = [];
-            $('.author').each((i, el) => {
-                console.log(i)
-                const authorName = $(el).text().trim();
-                if (authorName && !novelAuthors.includes(authorName)) {
-                    novelAuthors.push(authorName);
-                }
-            });
-
-            const synopsis = $('.story__summary').text().trim();
-
-            //generos tag-group
-            const genres = [];
-            $('.tag-group a').each((i, el) => {
-                const genre = $(el).text().trim();
-                if (genre && !genres.includes(genre)) {
-                    genres.push(genre);
-                }
-            });
+            const ficha = this.readStoryMeta($);
 
             const volumes = [];
             
@@ -153,12 +214,22 @@ class IllusiaProvider extends BaseProvider {
             });
 
             const novelData = {
-                title: novelTitle,
-                coverUrl: novelCover,
-                titles: [novelTitle],
-                author: novelAuthors,
-                genres: genres,
-                synopsis: synopsis,
+                title: ficha.title,
+                coverUrl: ficha.coverUrl,
+                titles: ficha.title ? [ficha.title] : [],
+                author: ficha.author,
+                translators: ficha.translators,
+                credits: ficha.credits,
+                genres: ficha.genres,
+                tags: ficha.tags,
+                warnings: ficha.warnings,
+                nationality: ficha.nationality,
+                status: ficha.status,
+                statusCode: ficha.statusCode,
+                type: ficha.type,
+                ageRating: ficha.ageRating,
+                adult: ficha.adult,
+                synopsis: ficha.synopsis,
                 chapters: volumes.reduce((total, volume) => total + volume.chapters.length, 0),
                 volumes: volumes.length,
                 data: volumes,
