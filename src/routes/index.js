@@ -131,7 +131,8 @@ module.exports = (providers) => {
     // Proxy de imagem (capa da obra): o browser não consegue baixar direto do host do provedor
     // por causa de CORS/hotlink, e o admin precisa do arquivo em si pra reenviar pro CDN do Mahou.
     // Como a rota é pública, só serve http(s) que resolva pra IP público e que responda image/*.
-    const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+    // 20 MB: ilustrações de capítulo (ex.: i.ibb.co da Illusia) chegam a ~13 MB em webp.
+    const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
     const isPrivateAddress = (address) => {
         if (net.isIPv4(address)) {
