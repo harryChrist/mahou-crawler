@@ -5,6 +5,7 @@ const net = require('net');
 const cache = require('@/utils/cache');
 const TTL = require('@/utils/cacheConfig');
 const cacheKeys = require('@/utils/cacheKeys');
+const { limparCoresDetalhado } = require('@/utils/limparCores');
 
 module.exports = (providers) => {
     const router = express.Router();
@@ -118,9 +119,14 @@ module.exports = (providers) => {
             const cacheKey = cacheKeys.chapterContent(provider.name, url, image);
             const ttl = resolveTTL(provider, 'chapterContent');
             if (fresh) cache.delete(cacheKey);
-            const { value: results, hit } = await cachedCall(cacheKey, ttl, () => provider.downloadChapterBody(url, Boolean(image)));
+            const { value: bruto, hit } = await cachedCall(cacheKey, ttl, () => provider.downloadChapterBody(url, Boolean(image)));
+            // Cores da fonte (<mark>, color/background, has-*-color) saem aqui, DEPOIS do cache: vale também
+            // para o que já estava guardado e cobre o autosync do painel (src/utils/limparCores.js).
+            const limpeza = limparCoresDetalhado(bruto.content);
+            const results = limpeza.mudou ? { ...bruto, content: limpeza.html } : bruto;
+            const notaCores = limpeza.mudou ? `, cores limpas (${limpeza.contagem.mark} mark, ${limpeza.contagem.atributos} atributo(s))` : '';
 
-            logResult({ route: '/chapter-content', providerName: provider.name, params: { url, image }, cacheHit: hit, startedAt, summary: `${results.content.length} chars` });
+            logResult({ route: '/chapter-content', providerName: provider.name, params: { url, image }, cacheHit: hit, startedAt, summary: `${results.content.length} chars${notaCores}` });
             res.status(200).json(results);
         } catch (error) {
             logResult({ route: '/chapter-content', providerName: type, params: { url, image }, startedAt, error });
