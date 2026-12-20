@@ -1,0 +1,24 @@
+{
+  "_comment": "Itens <li> reais de ?ajax=chapters&page=2&pageSize=200 (caps 201-207, 2026-12-20). Resposta real: {code,html,page,pageSize,totalPage,totalChapters}.",
+  "keys": [
+    "code",
+    "html",
+    "page",
+    "pageSize",
+    "totalPage",
+    "totalChapters"
+  ],
+  "page": 2,
+  "pageSize": 200,
+  "totalPage": 3,
+  "totalChapters": 493,
+  "items": [
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-201\" title=\"Chapter 201: Mixed Bath (1)\" class=\"con\">Chapter 201: Mixed Bath (1)</a></li>",
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-202\" title=\"Chapter 202: Mixed Bath (2)\" class=\"con\">Chapter 202: Mixed Bath (2)</a></li>",
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-203\" title=\"Chapter 203: Mixed Bath (3)\" class=\"con\">Chapter 203: Mixed Bath (3)</a></li>",
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-204\" title=\"Chapter 204: Festival Night (1)\" class=\"con\">Chapter 204: Festival Night (1)</a></li>",
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-205\" title=\"Chapter 205: Festival Night (2)\" class=\"con\">Chapter 205: Festival Night (2)</a></li>",
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-206\" title=\"Chapter 206: Festival Night (3)\" class=\"con\">Chapter 206: Festival Night (3)</a></li>",
+    "<li><span class=\"glyphicon glyphicon-book right-5\"></span><a href=\"/novel/the-return-of-the-iron-blood-sword-hound/chapter-207\" title=\"Chapter 207: Festival Night (4)\" class=\"con\">Chapter 207: Festival Night (4)</a></li>"
+  ]
+}
